@@ -194,6 +194,9 @@ namespace CodexMCPBridge
                     case "take_screenshot":
                         resp.result = Handlers.ScreenshotOps.TakeScreenshot(cmd.@params);
                         break;
+                    case "generate_mesh":
+                        resp.result = Handlers.MeshOps.GenerateMesh(cmd.@params);
+                        break;
                     case "list_assets":
                         resp.result = Handlers.AssetOps.ListAssets(cmd.@params);
                         break;

@@ -167,6 +167,30 @@ func registerTools(s *server.MCPServer) {
         b, _ := json.Marshal(resp.Result)
         return &mcp.CallToolResult{Content: []any{mcp.TextContent{Type: "text", Text: string(b)}}}, nil
     })
+
+    // generate_mesh
+    gmt := mcp.NewTool("generate_mesh",
+        mcp.WithDescription("Generate mesh from vertex and triangle data - AI provides the geometry"),
+        mcp.WithString("name", mcp.Required(), mcp.Description("Name for the mesh object")),
+        mcp.WithString("vertices", mcp.Required(), mcp.Description("Vertex data as JSON array of {x,y,z} objects")),
+        mcp.WithString("triangles", mcp.Required(), mcp.Description("Triangle indices as JSON array")),
+        mcp.WithString("collider", mcp.Description("mesh | box | (none)")),
+        mcp.WithString("materialPath", mcp.Description("Optional material asset path to assign")),
+    )
+    s.AddTool(gmt, func(args map[string]interface{}) (*mcp.CallToolResult, error) {
+        params := map[string]interface{}{}
+        if v, ok := args["name"].(string); ok { params["name"] = v }
+        if v, ok := args["vertices"].(string); ok { params["vertices"] = v }
+        if v, ok := args["triangles"].(string); ok { params["triangles"] = v }
+        if v, ok := args["collider"].(string); ok { params["collider"] = v }
+        if v, ok := args["materialPath"].(string); ok { params["materialPath"] = v }
+        resp, err := callProxy("generate_mesh", params, 20*time.Second)
+        if err != nil {
+            return &mcp.CallToolResult{Content: []any{mcp.TextContent{Type: "text", Text: fmt.Sprintf("{\"error\":\"%v\"}", err)}}}, nil
+        }
+        b, _ := json.Marshal(resp.Result)
+        return &mcp.CallToolResult{Content: []any{mcp.TextContent{Type: "text", Text: string(b)}}}, nil
+    })
 }
 
 func main() {

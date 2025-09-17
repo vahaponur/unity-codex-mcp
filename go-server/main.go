@@ -445,6 +445,26 @@ func toolClearConsole(map[string]any) (*mcp.CallToolResult, error) {
     return &mcp.CallToolResult{Content: []any{mcp.TextContent{Type: "text", Text: string(b)}}}, nil
 }
 
+func toolGenerateMesh(args map[string]any) (*mcp.CallToolResult, error) {
+    if !bridge.isConnected() {
+        return &mcp.CallToolResult{Content: []any{mcp.TextContent{Type: "text", Text: "{\"error\":\"unity_not_connected\"}"}}}, nil
+    }
+    params := map[string]any{}
+    if v, ok := args["name"].(string); ok && v != "" { params["name"] = v }
+    if v, ok := args["vertices"].(string); ok && v != "" { params["vertices"] = v }
+    if v, ok := args["triangles"].(string); ok && v != "" { params["triangles"] = v }
+    if v, ok := args["collider"].(string); ok && v != "" { params["collider"] = v }
+    if v, ok := args["materialPath"].(string); ok && v != "" { params["materialPath"] = v }
+    ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+    defer cancel()
+    resp, err := bridge.sendAndWait(ctx, "generate_mesh", params, 20*time.Second)
+    if err != nil {
+        return &mcp.CallToolResult{Content: []any{mcp.TextContent{Type: "text", Text: fmt.Sprintf("{\"error\":\"%v\"}", err)}}}, nil
+    }
+    b, _ := json.Marshal(resp.Result)
+    return &mcp.CallToolResult{Content: []any{mcp.TextContent{Type: "text", Text: string(b)}}}, nil
+}
+
 func registerTools(s *server.MCPServer) {
     // unity_status
     s.AddTool(mcp.NewTool("unity_status", mcp.WithDescription("Report Unity connection/transport status")), toolUnityStatus)
@@ -486,6 +506,17 @@ func registerTools(s *server.MCPServer) {
     // clear_console
     cct := mcp.NewTool("clear_console", mcp.WithDescription("Clear the Unity Editor console"))
     s.AddTool(cct, toolClearConsole)
+
+    // generate_mesh
+    gmt := mcp.NewTool("generate_mesh",
+        mcp.WithDescription("Generate mesh from vertex and triangle data - AI provides the geometry"),
+        mcp.WithString("name", mcp.Required(), mcp.Description("Name for the mesh object")),
+        mcp.WithString("vertices", mcp.Required(), mcp.Description("Vertex data as JSON array of {x,y,z} objects")),
+        mcp.WithString("triangles", mcp.Required(), mcp.Description("Triangle indices as JSON array")),
+        mcp.WithString("collider", mcp.Description("mesh | box | (none)")),
+        mcp.WithString("materialPath", mcp.Description("Optional material asset path to assign")),
+    )
+    s.AddTool(gmt, toolGenerateMesh)
 }
 
 func main() {
