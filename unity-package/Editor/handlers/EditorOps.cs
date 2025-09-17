@@ -16,6 +16,20 @@ namespace CodexMCPBridge.Handlers
                 activeScene = UnityEditor.SceneManagement.EditorSceneManager.GetActiveScene().name
             };
         }
+
+        public static object ClearConsole()
+        {
+            try
+            {
+                var logEntriesType = Type.GetType("UnityEditor.LogEntries, UnityEditor");
+                var clearMethod = logEntriesType?.GetMethod("Clear", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+                clearMethod?.Invoke(null, null);
+                return new { cleared = true };
+            }
+            catch (Exception ex)
+            {
+                return new { cleared = false, error = ex.Message };
+            }
+        }
     }
 }
-

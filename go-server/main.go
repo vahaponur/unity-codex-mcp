@@ -11,6 +11,7 @@ import (
     "os"
     "runtime"
     "strings"
+    "strconv"
     "sync"
     "time"
 
@@ -380,6 +381,70 @@ func toolExecuteUnityCommand(args map[string]any) (*mcp.CallToolResult, error) {
     return &mcp.CallToolResult{Content: []any{mcp.TextContent{Type: "text", Text: string(b)}}}, nil
 }
 
+func toolListAssets(args map[string]any) (*mcp.CallToolResult, error) {
+    if !bridge.isConnected() {
+        return &mcp.CallToolResult{Content: []any{mcp.TextContent{Type: "text", Text: "{\"error\":\"unity_not_connected\"}"}}}, nil
+    }
+    params := map[string]any{}
+    if v, ok := args["path"].(string); ok && v != "" { params["path"] = v }
+    if v, ok := args["type"].(string); ok && v != "" { params["type"] = v }
+    if v, ok := args["search"].(string); ok && v != "" { params["search"] = v }
+    if v, ok := args["limit"].(string); ok && v != "" {
+        // parse to int if possible; pass as string otherwise
+        if n, err := strconv.Atoi(v); err == nil { params["limit"] = n } else { params["limit"] = v }
+    }
+    ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+    defer cancel()
+    resp, err := bridge.sendAndWait(ctx, "list_assets", params, 10*time.Second)
+    if err != nil {
+        return &mcp.CallToolResult{Content: []any{mcp.TextContent{Type: "text", Text: fmt.Sprintf("{\"error\":\"%v\"}", err)}}}, nil
+    }
+    b, _ := json.Marshal(resp.Result)
+    return &mcp.CallToolResult{Content: []any{mcp.TextContent{Type: "text", Text: string(b)}}}, nil
+}
+
+func toolCreateGameObject(args map[string]any) (*mcp.CallToolResult, error) {
+    if !bridge.isConnected() {
+        return &mcp.CallToolResult{Content: []any{mcp.TextContent{Type: "text", Text: "{\"error\":\"unity_not_connected\"}"}}}, nil
+    }
+    // Pass through name/components/transform directly
+    params := map[string]any{}
+    if v, ok := args["name"].(string); ok && v != "" { params["name"] = v } else {
+        return &mcp.CallToolResult{Content: []any{mcp.TextContent{Type: "text", Text: "{\"error\":\"missing_name\"}"}}}, nil
+    }
+    // components may be a comma-separated string
+    if v, ok := args["components"].(string); ok && v != "" { params["components"] = v }
+    // transform may arrive as JSON string; try to decode to map
+    if v, ok := args["transform"].(string); ok && v != "" {
+        var tm map[string]any
+        if err := json.Unmarshal([]byte(v), &tm); err == nil {
+            params["transform"] = tm
+        }
+    }
+    ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+    defer cancel()
+    resp, err := bridge.sendAndWait(ctx, "create_gameobject", params, 10*time.Second)
+    if err != nil {
+        return &mcp.CallToolResult{Content: []any{mcp.TextContent{Type: "text", Text: fmt.Sprintf("{\"error\":\"%v\"}", err)}}}, nil
+    }
+    b, _ := json.Marshal(resp.Result)
+    return &mcp.CallToolResult{Content: []any{mcp.TextContent{Type: "text", Text: string(b)}}}, nil
+}
+
+func toolClearConsole(map[string]any) (*mcp.CallToolResult, error) {
+    if !bridge.isConnected() {
+        return &mcp.CallToolResult{Content: []any{mcp.TextContent{Type: "text", Text: "{\"error\":\"unity_not_connected\"}"}}}, nil
+    }
+    ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+    defer cancel()
+    resp, err := bridge.sendAndWait(ctx, "clear_console", nil, 3*time.Second)
+    if err != nil {
+        return &mcp.CallToolResult{Content: []any{mcp.TextContent{Type: "text", Text: fmt.Sprintf("{\"error\":\"%v\"}", err)}}}, nil
+    }
+    b, _ := json.Marshal(resp.Result)
+    return &mcp.CallToolResult{Content: []any{mcp.TextContent{Type: "text", Text: string(b)}}}, nil
+}
+
 func registerTools(s *server.MCPServer) {
     // unity_status
     s.AddTool(mcp.NewTool("unity_status", mcp.WithDescription("Report Unity connection/transport status")), toolUnityStatus)
@@ -398,6 +463,29 @@ func registerTools(s *server.MCPServer) {
         mcp.WithString("command", mcp.Required(), mcp.Description("Unity command name")),
     )
     s.AddTool(et, toolExecuteUnityCommand)
+
+    // list_assets
+    lat := mcp.NewTool("list_assets",
+        mcp.WithDescription("List assets with optional filters"),
+        mcp.WithString("path", mcp.Description("Restrict to folder (e.g., Assets/Models)")),
+        mcp.WithString("type", mcp.Description("Unity type filter, e.g. Material, Texture2D")),
+        mcp.WithString("search", mcp.Description("Free-text search or name filter")),
+        mcp.WithString("limit", mcp.Description("Max results (default 100)")),
+    )
+    s.AddTool(lat, toolListAssets)
+
+    // create_gameobject
+    cgt := mcp.NewTool("create_gameobject",
+        mcp.WithDescription("Create GameObject with optional components and transform"),
+        mcp.WithString("name", mcp.Required(), mcp.Description("GameObject name")),
+        mcp.WithString("components", mcp.Description("Comma-separated component type names (or JSON array)")),
+        mcp.WithString("transform", mcp.Description("Transform object as JSON {position:[x,y,z],rotation:[x,y,z],scale:[x,y,z]}")),
+    )
+    s.AddTool(cgt, toolCreateGameObject)
+
+    // clear_console
+    cct := mcp.NewTool("clear_console", mcp.WithDescription("Clear the Unity Editor console"))
+    s.AddTool(cct, toolClearConsole)
 }
 
 func main() {

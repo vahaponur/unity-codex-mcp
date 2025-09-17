@@ -194,6 +194,15 @@ namespace CodexMCPBridge
                     case "take_screenshot":
                         resp.result = Handlers.ScreenshotOps.TakeScreenshot(cmd.@params);
                         break;
+                    case "list_assets":
+                        resp.result = Handlers.AssetOps.ListAssets(cmd.@params);
+                        break;
+                    case "create_gameobject":
+                        resp.result = Handlers.GameObjectOps.Create(cmd.@params);
+                        break;
+                    case "clear_console":
+                        resp.result = Handlers.EditorOps.ClearConsole();
+                        break;
                     // extend: list_assets, create_gameobject etc.
                     default:
                         resp.success = false;
