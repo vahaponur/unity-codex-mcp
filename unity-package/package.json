@@ -1,0 +1,15 @@
+{
+  "name": "com.vahaponur.mcpbridge",
+  "displayName": "Codex MCP Bridge",
+  "version": "0.1.0",
+  "unity": "6.0",
+  "description": "Unity-side bridge for Codex MCP server with robust pipe/TCP transport and typed handlers.",
+  "author": {
+    "name": "vahaponur",
+    "email": "78359508+vahaponur@users.noreply.github.com",
+    "url": "https://github.com/vahaponur"
+  },
+  "dependencies": {
+    "com.unity.nuget.newtonsoft-json": "3.2.1"
+  }
+}

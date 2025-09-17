@@ -1,0 +1,13 @@
+# Codex CLI MCP config (TOML)
+
+[mcpServers.unity-codex-mcp]
+command = "C:\\Path\\to\\unity-codex-mcp\\stdio-proxy\\unity-codex-mcp-proxy.exe"
+args = []
+env = {}
+
+# Optional alternate key some clients use; safe to include both
+[servers.unity-codex-mcp]
+command = "C:\\Path\\to\\unity-codex-mcp\\stdio-proxy\\unity-codex-mcp-proxy.exe"
+args = []
+env = {}
+

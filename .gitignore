@@ -1,0 +1,44 @@
+# OS artifacts
+.DS_Store
+Thumbs.db
+
+# Git
+.gitignore.swp
+.gitmodules
+
+# Go build outputs
+go-server/unity-codex-mcp.exe
+go-server/app.syso
+stdio-proxy/unity-codex-mcp-proxy.exe
+
+# Local tooling
+.vscode/
+.idea/
+.vs/
+
+# Dev scripts
+setup-server-dev.sh
+setup-server-dev.ps1
+
+# Unity generated directories
+Library/
+Temp/
+Obj/
+Build/
+Builds/
+Logs/
+UserSettings/
+
+# Unity artifacts
+MemoryCaptures/
+Recordings/
+*.unityPackage
+*.mdb
+*.pdb
+
+# PowerShell history
+*.ps1xml
+
+# Misc cache
+*.log
+*.tmp

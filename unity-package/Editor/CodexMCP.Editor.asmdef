@@ -1,0 +1,13 @@
+{
+  "name": "CodexMCPBridge.Editor",
+  "rootNamespace": "CodexMCPBridge",
+  "references": [
+    "Newtonsoft.Json"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "allowUnsafeCode": false,
+  "autoReferenced": true
+}
+

@@ -1,0 +1,127 @@
+package main
+
+import (
+    "bufio"
+    "encoding/json"
+    "fmt"
+    "log"
+    "net"
+    "os"
+    "time"
+
+    "github.com/mark3labs/mcp-go/mcp"
+    "github.com/mark3labs/mcp-go/server"
+)
+
+type proxyCmd struct {
+    ID      string                 `json:"id"`
+    Command string                 `json:"command"`
+    Params  map[string]interface{} `json:"params,omitempty"`
+}
+type proxyResp struct {
+    ID      string      `json:"id"`
+    Success bool        `json:"success"`
+    Result  interface{} `json:"result,omitempty"`
+    Error   string      `json:"error,omitempty"`
+}
+
+func callProxy(command string, params map[string]interface{}, timeout time.Duration) (*proxyResp, error) {
+    conn, err := net.Dial("tcp", "127.0.0.1:8765")
+    if err != nil {
+        return nil, fmt.Errorf("service unavailable: %w", err)
+    }
+    defer conn.Close()
+    id := fmt.Sprintf("%d", time.Now().UnixNano())
+    req := proxyCmd{ID: id, Command: command, Params: params}
+    data, _ := json.Marshal(req)
+    if _, err := conn.Write(append(data, '\n')); err != nil {
+        return nil, err
+    }
+    rd := bufio.NewReader(conn)
+    conn.SetReadDeadline(time.Now().Add(timeout))
+    line, err := rd.ReadString('\n')
+    if err != nil {
+        return nil, err
+    }
+    var resp proxyResp
+    if err := json.Unmarshal([]byte(line), &resp); err != nil {
+        return nil, err
+    }
+    if resp.ID != id {
+        return nil, fmt.Errorf("mismatched response id")
+    }
+    return &resp, nil
+}
+
+func toolUnityStatus(map[string]interface{}) (*mcp.CallToolResult, error) {
+    resp, err := callProxy("unity_status", nil, 3*time.Second)
+    if err != nil {
+        return &mcp.CallToolResult{Content: []any{mcp.TextContent{Type: "text", Text: fmt.Sprintf("{\"error\":\"%v\"}", err)}}}, nil
+    }
+    b, _ := json.Marshal(resp.Result)
+    return &mcp.CallToolResult{Content: []any{mcp.TextContent{Type: "text", Text: string(b)}}}, nil
+}
+
+func toolGetProjectInfo(map[string]interface{}) (*mcp.CallToolResult, error) {
+    resp, err := callProxy("get_project_info", nil, 10*time.Second)
+    if err != nil {
+        return &mcp.CallToolResult{Content: []any{mcp.TextContent{Type: "text", Text: fmt.Sprintf("{\"error\":\"%v\"}", err)}}}, nil
+    }
+    b, _ := json.Marshal(resp.Result)
+    return &mcp.CallToolResult{Content: []any{mcp.TextContent{Type: "text", Text: string(b)}}}, nil
+}
+
+func toolTakeScreenshot(args map[string]interface{}) (*mcp.CallToolResult, error) {
+    params := map[string]interface{}{}
+    if t, ok := args["target"].(string); ok && t != "" { params["target"] = t }
+    if f, ok := args["focus"].(bool); ok { params["focus"] = f }
+    resp, err := callProxy("take_screenshot", params, 20*time.Second)
+    if err != nil {
+        return &mcp.CallToolResult{Content: []any{mcp.TextContent{Type: "text", Text: fmt.Sprintf("{\"error\":\"%v\"}", err)}}}, nil
+    }
+    b, _ := json.Marshal(resp.Result)
+    return &mcp.CallToolResult{Content: []any{mcp.TextContent{Type: "text", Text: string(b)}}}, nil
+}
+
+func toolExecuteUnityCommand(args map[string]interface{}) (*mcp.CallToolResult, error) {
+    command, _ := args["command"].(string)
+    rawParams := map[string]interface{}{}
+    if p, ok := args["args"].(map[string]interface{}); ok { rawParams = p }
+    // unify into single-level command to service
+    if command == "" {
+        return nil, fmt.Errorf("missing 'command'")
+    }
+    rawParams["command"] = command
+    resp, err := callProxy("execute_unity_command", rawParams, 15*time.Second)
+    if err != nil {
+        return &mcp.CallToolResult{Content: []any{mcp.TextContent{Type: "text", Text: fmt.Sprintf("{\"error\":\"%v\"}", err)}}}, nil
+    }
+    b, _ := json.Marshal(resp.Result)
+    return &mcp.CallToolResult{Content: []any{mcp.TextContent{Type: "text", Text: string(b)}}}, nil
+}
+
+func registerTools(s *server.MCPServer) {
+    s.AddTool(mcp.NewTool("unity_status", mcp.WithDescription("Unity service status")), toolUnityStatus)
+    s.AddTool(mcp.NewTool("get_project_info", mcp.WithDescription("Unity project metadata")), toolGetProjectInfo)
+    st := mcp.NewTool("take_screenshot",
+        mcp.WithDescription("Capture scene or target GameObject"),
+        mcp.WithString("target", mcp.Description("GameObject name (optional)")),
+        mcp.WithBoolean("focus", mcp.Description("Focus camera on target (default true)")),
+    )
+    s.AddTool(st, toolTakeScreenshot)
+    et := mcp.NewTool("execute_unity_command",
+        mcp.WithDescription("Execute a built-in Unity command"),
+        mcp.WithString("command", mcp.Required(), mcp.Description("Unity command name")),
+    )
+    s.AddTool(et, toolExecuteUnityCommand)
+}
+
+func main() {
+    s := server.NewMCPServer("Unity Codex MCP (proxy)", "0.1.0", server.WithLogging())
+    registerTools(s)
+    if err := server.ServeStdio(s); err != nil {
+        log.Printf("stdio-proxy error: %v", err)
+        os.Exit(1)
+    }
+}
+

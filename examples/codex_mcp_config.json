@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "unity-codex-mcp": {
+      "command": "C:\\Path\\to\\unity-codex-mcp\\stdio-proxy\\unity-codex-mcp-proxy.exe",
+      "args": [],
+      "env": {}
+    }
+  }
+}
